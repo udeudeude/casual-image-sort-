@@ -1,26 +1,30 @@
 # Casual Image Sort
 
-Two separate native macOS applications for browsing and curating image folders.
+Two native macOS Swift applications sharing the same folder-based ratings.
 
-## Random Image Wall
+## Random Image Wall (v9)
 
-Nine-image display: four small images on each side and one large center image. The side images change independently every **5–10 seconds**. Clicking a picture holds it for **40 seconds** and selects it as a **star**; subsequent clicks rewind the history in that position, with the last selected picture retained. Forward playback uses **2-second** steps. The **hollow, white-outlined circle in the upper-right corner** of each image marks it as a **dud**, immediately replaces it, and prevents it from reappearing. Once any stars exist, the center position plays only stars, each for 40 seconds.
+Nine positions: four small images at left, one large center image, and four small images at right. Side images change independently every **5–10 seconds**. Click a side image to mark it as a **star** and hold it **40 seconds**; further clicks rewind that position's history. Afterward it plays back through history every **2 seconds** before resuming random images.
 
-Ratings are stored alongside the images in `RandomImageWall-ratings.json`. Duds take precedence over stars.
+Once stars exist, the **center shows only stars**, normally for **40 seconds each**. Its small bottom overlay has **back**, **forward**, and a **speed slider** (5–120 seconds, right is faster). The center never nominates stars; it retains its hollow reject circle in the top-right corner.
+
+The hollow circle on any tile marks that image as a **dud**, immediately skipping it everywhere. The app records stars and duds in `RandomImageWall-ratings.json` in the selected image folder.
+
+In **windowed mode**, the **Move Rejects** button moves all rated dud images found in the chosen folder to a `rejects/` subfolder. It never overwrites existing files: a filename collision results in a numbered alternative. The ratings file stays in place and continues to record original names. Images in `rejects/` are not scanned on subsequent launches. The Move Rejects button is hidden in full-screen mode; press **Escape** to reveal it.
 
 ## Star Wall
 
-A separate three-across slideshow that reads the same ratings file and displays **only stars**. Each position changes independently after a random **5–30 seconds**. It does not modify ratings.
+Three images side by side, each changing independently every **5–30 seconds**. Shows only stars from the same ratings file and excludes duds. It does not modify ratings or move files.
 
-## Shared behavior
+## Build on macOS
 
-- Drop a folder onto the window to start.
-- Full-screen mode uses the whole display and hides window controls; press **Escape** to leave.
-- Images fill their regions proportionally, cropping as necessary rather than stretching.
-- Designed for macOS, including the 2018 15-inch MacBook Pro.
+Open Terminal, navigate to either application folder, and run:
 
-## Source and builds
+```sh
+chmod +x build-mac-app.sh
+./build-mac-app.sh
+```
 
-The initial Swift source distributions were provided as `Casual-Image-Sort-both-apps-v8.zip` and `StarWall-source.zip` in the development conversation. Each contains a `Package.swift`, `Sources/.../main.swift`, and `build-mac-app.sh`. Build on a Mac with Apple's Swift toolchain by running `./build-mac-app.sh`; the resulting application is under `dist/`.
+Open `dist/Random Image Wall.app` or `dist/Star Wall.app`. Drop your image folder onto the window. Full screen hides the window toolbar; **Escape** exits full screen. Images fill their regions without distortion (they may be cropped).
 
-**Repository status:** This README documents both applications. The source archives still need to be committed into the respective application directories. Do not mistake this documentation for an installable release. Native compilation has not been verified.
+These are source distributions, not signed or notarized applications. Full macOS graphical testing must be done on a Mac. The separate reject file mover has an automated smoke test under `RandomImageWall/Tests`.
