@@ -18,6 +18,10 @@ final class FolderDropView: NSView {
 
 final class AspectFillImageView: NSView {
     var image: NSImage? { didSet { needsDisplay = true } }
+    // Purely visual: the image file is never altered. Starred images stay clear.
+    var showsUnstarredVignette = false {
+        didSet { if oldValue != showsUnstarredVignette { needsDisplay = true } }
+    }
     override func draw(_ dirtyRect: NSRect) {
         NSColor.black.setFill(); bounds.fill()
         guard let image = image, image.size.width > 0, image.size.height > 0, bounds.width > 0, bounds.height > 0 else { return }
@@ -27,6 +31,29 @@ final class AspectFillImageView: NSView {
                             width: bounds.width / scale, height: bounds.height / scale)
         image.draw(in: bounds, from: source, operation: .copy, fraction: 1, respectFlipped: true,
                    hints: [.interpolation: NSImageInterpolation.high])
+        if showsUnstarredVignette { drawCornerVignettes() }
+    }
+
+    private func drawCornerVignettes() {
+        guard let context = NSGraphicsContext.current?.cgContext, bounds.width > 0, bounds.height > 0 else { return }
+        let colors = [NSColor.black.withAlphaComponent(0.64).cgColor,
+                      NSColor.black.withAlphaComponent(0).cgColor] as CFArray
+        guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                        colors: colors, locations: [0, 1]) else { return }
+        // Elliptical gradients produce dark corners without blackening the whole frame.
+        let radiusX = bounds.width * 0.47
+        let radiusY = bounds.height * 0.30
+        for corner in [CGPoint(x: bounds.minX, y: bounds.minY),
+                       CGPoint(x: bounds.maxX, y: bounds.minY),
+                       CGPoint(x: bounds.minX, y: bounds.maxY),
+                       CGPoint(x: bounds.maxX, y: bounds.maxY)] {
+            context.saveGState()
+            context.translateBy(x: corner.x, y: corner.y)
+            context.scaleBy(x: radiusX, y: radiusY)
+            context.drawRadialGradient(gradient, startCenter: .zero, startRadius: 0,
+                                       endCenter: .zero, endRadius: 1, options: [])
+            context.restoreGState()
+        }
     }
 }
 
@@ -359,7 +386,19 @@ final class WallController: NSViewController {
         if remaining.isEmpty { remaining = deck.filter { allowed($0) }.shuffled() }
         return remaining.popLast()
     }
-    private func display(_ url: URL, at i: Int) { tiles[i].imageView.image = NSImage(contentsOf: url) }
+    private func display(_ url: URL, at i: Int) {
+        tiles[i].imageView.image = NSImage(contentsOf: url)
+        tiles[i].imageView.showsUnstarredVignette = !ratings.stars.contains(key(url))
+    }
+
+    // Star status is global: if a picture appears in two slots, both must update.
+    private func refreshVignettes() {
+        for i in tiles.indices {
+            let state = states[i]
+            guard state.index >= 0, state.index < state.history.count else { continue }
+            tiles[i].imageView.showsUnstarredVignette = !ratings.stars.contains(key(state.history[state.index]))
+        }
+    }
     private func showNext(_ i: Int) {
         if i == centerIndex && !stars().isEmpty { showStar(i); return }
         guard let url = draw() else { tiles[i].imageView.image = nil; deadlines[i] = nil; return }
@@ -402,6 +441,7 @@ final class WallController: NSViewController {
             saveRatings()
         }
         state.phase = .hold
+        refreshVignettes()
         deadlines[i] = Date().addingTimeInterval(40)
         if !stars().isEmpty && states[centerIndex].phase != .star { showStar(centerIndex) }
         updateStatus()
@@ -420,6 +460,7 @@ final class WallController: NSViewController {
             showNext(slot)
         }
         if stars().isEmpty && states[centerIndex].phase == .star { showNext(centerIndex) }
+        refreshVignettes()
         updateStatus()
     }
 
