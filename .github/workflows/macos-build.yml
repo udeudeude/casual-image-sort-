@@ -3,21 +3,31 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     strategy:
       matrix:
         app: [RandomImageWall, StarWall]
     steps:
       - uses: actions/checkout@v4
-      - name: Build app
+      - name: Smoke test reject movement
+        if: matrix.app == 'RandomImageWall'
+        run: |
+          swiftc RandomImageWall/Sources/RandomImageWall/RejectFileMover.swift RandomImageWall/Tests/RejectFileMoverSmoke.swift -o /tmp/reject-smoke
+          /tmp/reject-smoke
+      - name: Build application
         working-directory: ${{ matrix.app }}
         run: |
           chmod +x build-mac-app.sh
           ./build-mac-app.sh
+      - name: Archive application bundle
+        run: |
+          cd "${{ matrix.app }}/dist"
+          ditto -c -k --sequesterRsrc --keepParent *.app "../../${{ matrix.app }}-macOS.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.app }}-macOS
-          path: ${{ matrix.app }}/dist/*.app
+          path: ${{ matrix.app }}-macOS.zip
           if-no-files-found: error
